@@ -1,0 +1,79 @@
+server:
+  port: 9090
+  shutdown: graceful
+
+spring:
+  application:
+    name: contextflow-ai-copilot
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      chat:
+        options:
+          model: gpt-4o-mini
+          temperature: 0.7
+          max-tokens: 2048
+          stream: true
+      embedding:
+        options:
+          model: text-embedding-ada-002
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        index-type: ivfflat
+        distance-type: cosine_distance
+        dimensions: 1536
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/inventory_service
+    username: postgres
+    password: password
+  data:
+    mongodb:
+      uri: mongodb://mongo:27017/copilotdb
+      host: localhost
+      port: 27017
+      database: copilotdb
+      auto-index-creation: true
+    redis:
+      host: redis
+      port: 6379
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    display-request-duration: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus, metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+    ar.com.copilot: DEBUG
+    org.springframework.ai: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level [%X{sessionId}] %logger{36} - %msg%n"
+
+app:
+  ai:
+    system-prompt: >
+      You are a helpful, accurate, and concise AI assistant for ContextFlow.
+      Respond clearly and professionally.
+      If you do not know the answer, say so honestly and do not fabricate information.

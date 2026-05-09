@@ -1,0 +1,95 @@
+version: '3.9'
+
+services:
+  app:
+    build: .
+    container_name: contextflow-copilot
+    ports:
+      - "8080:8080"
+    environment:
+      # OpenAI
+      SPRING_AI_OPENAI_API_KEY: ${OPENAI_API_KEY}
+
+      # PostgreSQL (pgvector)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/copilotdb
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+
+      # MongoDB
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/copilotdb
+
+      # Redis
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - copilot-network
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: contextflow-postgres
+    environment:
+      POSTGRES_DB: copilotdb
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init/pgvector.sql:/docker-entrypoint-initdb.d/pgvector.sql  # auto init
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d copilotdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - copilot-network
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7.0
+    container_name: contextflow-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - copilot-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: contextflow-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - copilot-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_data:
+
+networks:
+  copilot-network:
+    driver: bridge
